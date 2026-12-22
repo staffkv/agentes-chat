@@ -32,9 +32,9 @@ export {
   type SendHow,
 } from "./Composer";
 export { Count, type CountProps } from "./Count";
-export { DECISION_CLEAR, DecisionRow, useDecisionMade } from "./Decision";
+export { DECISION_CLEAR, DecisionEdges, DecisionKeys, DecisionRow } from "./Decision";
+export { DecisionMore } from "./DecisionMore";
 export { DiffView } from "./DiffView";
-export { DecisionEdges, DecisionKeys, DecisionMade, type DecisionOutcome } from "./decision-context";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export {
   EventPill,
@@ -45,7 +45,7 @@ export {
   EventPillText,
   EventPillUnderName,
 } from "./EventPill";
-export { CLICK_IN, FADE_IN, FADE_OUT, POP_IN, RISE_IN } from "./entrances";
+export { CLICK_IN, FADE_IN, FADE_OUT, RISE_IN } from "./entrances";
 export { FacePile } from "./FacePile";
 export { type FilterItem, Filters, type FiltersProps } from "./Filters";
 export {
@@ -123,19 +123,10 @@ export { OPTION_ROW } from "./option-row";
 export { PictureCarousel, type PictureCarouselProps } from "./PictureCarousel";
 export { PictureEdge } from "./PictureEdge";
 export { PresenceBadge, type PresenceBadgeProps, WithPresence } from "./PresenceBadge";
-export {
-  PRESS_DELAY,
-  PRESS_IN,
-  PRESS_OUT,
-  PressScale,
-  type PressScaleProps,
-  ROW_PRESS_DELAY,
-} from "./PressScale";
+export { PRESS_IN, PRESS_OUT, PressScale, type PressScaleProps, ROW_PRESS_DELAY } from "./PressScale";
 export { ProviderLogo, type ProviderLogoProps, ProviderStack } from "./ProviderLogo";
 export { PULL_TINT, PullOrbit } from "./PullOrbit";
-export { PAGE_X } from "./page";
 export { type BadgePresence, badgeCell } from "./presence-badge";
-export { type QuietTab, QuietTabs, type QuietTabsProps } from "./QuietTabs";
 export { RefreshControl } from "./RefreshControl";
 export { RoleMark } from "./RoleMark";
 export { Row, type RowProps } from "./Row";
@@ -194,7 +185,7 @@ export { ToastHost, type ToastInput, useToast } from "./Toast";
 export { Toggle, type ToggleProps, ToggleSwitch } from "./Toggle";
 export { TOKEN_GAP, TOKEN_H, Token, type TokenProps, TokenWrap } from "./Token";
 export { DuoProvider, TwoPane, useFoldRoom, useWide, useWindowFold } from "./TwoPane";
-export { TextCap, TextScaleProvider, useFontScale, useTextScale } from "./text-scale";
+export { TextScaleProvider, useFontScale, useTextScale } from "./text-scale";
 export {
   type AppColors,
   boxShadow,
@@ -217,5 +208,3 @@ export {
   useTransitionDone,
 } from "./transition";
 export { CHROME_MAX_SCALE, countStyle, type TypeStyle, typeScale } from "./type-scale";
-export { useChanges } from "./useChanges";
-export { useLeaving } from "./useLeaving";

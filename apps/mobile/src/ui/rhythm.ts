@@ -27,15 +27,6 @@ export const CHAT_CARD_EDGES = {
   bubbles: { x: BUBBLE_X, y: 10 },
   lines: { x: MESSAGE_CARD_X, y: SPACE[3] },
 } as const;
-/**
- * A request's own room (ADR 0273, addendum of 2026-12-22), the same from its words to its decision: on a page and over
- * the field 20 from its sides, clear of its round corners, and 16 from its top; in bubbles on the edge its bubbles'
- * words share.
- */
-export const REQUEST_EDGES = {
-  bubbles: { x: BUBBLE_X, y: SPACE[3] },
-  lines: { x: SPACE[4] + SPACE[1], y: SPACE[4] },
-} as const;
 export const TOOL_H = 32;
 /**
  * A finger's target, the least a control answers to, per system: Apple's 44 points; Android's 48dp, the minimum its
@@ -57,11 +48,6 @@ export const GROUPED_ROW_OF = {
 } as const;
 /** The running system's `GROUPED_ROW_OF`. */
 export const GROUPED_ROW = GROUPED_ROW_OF[Platform.OS === "android" ? "android" : "ios"];
-/**
- * An Android menu's corners: Material 3's current menus (its "large" shape). Compose still draws the older 4 by itself,
- * which read as another app's beside our cards and fields.
- */
-export const ANDROID_MENU_CORNER = 16;
 
 /**
  * A sheet's content sits as far from its sides as a screen's (every sheet: the ones a screen opens, their steps and the

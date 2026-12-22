@@ -378,10 +378,11 @@ function AgentsList() {
       left={
         contextual ? (
           <IconButton icon="x" label={t("mobile.common.close")} onPress={() => setPicked(null)} />
-        ) : undefined
+        ) : (
+          header.left
+        )
       }
       actions={actions}
-      tail={contextual ? undefined : header.tail}
       pull={pull}
     >
       {/* The rows' shape while the team loads, fading away over the rows as they come in one after the other; a team
@@ -467,10 +468,12 @@ function AgentsList() {
                     left={{
                       label: t("team.restore"),
                       icon: "undo",
+                      color: c.agent,
+                      ink: c.onAgent,
                       onAction: () => restoreOne(a),
                     }}
                   >
-                    {/* The swipe's key stands under the row, so the row is opaque. */}
+                    {/* The swipe's pane shows under the row, so the row is opaque. */}
                     <View style={{ backgroundColor: c.bg }}>
                       <ListRow
                         onPress={() => archivedActions(a)}

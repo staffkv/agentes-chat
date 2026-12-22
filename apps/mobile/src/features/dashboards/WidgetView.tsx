@@ -52,17 +52,7 @@ import {
 import Animated, { Easing, FadeIn, useAnimatedStyle } from "react-native-reanimated";
 import { useLivePaused } from "@/agent/live";
 import { useDrawingClock } from "@/sky/clock";
-import {
-  CardHorizon,
-  CHROME_MAX_SCALE,
-  Icon,
-  LineIcon,
-  PressScale,
-  Text,
-  TextCap,
-  useReducedMotion,
-  useTheme,
-} from "@/ui";
+import { CardHorizon, CHROME_MAX_SCALE, Icon, LineIcon, PressScale, Text, useReducedMotion, useTheme } from "@/ui";
 import { Line, Picked } from "../chat/ChartCard";
 import { AgentFace } from "../shared/Face";
 import { useSurface } from "../shared/parts";
@@ -435,8 +425,8 @@ function SpecBody({
  */
 const numberLook = (look: CardLook | null, big: boolean): StyleProp<TextStyle> =>
   look?.lit ? [big ? styles.numLookBig : styles.numLook, voiceStyle(look.voice)] : null;
-/** A number is never cut: on a look, alone in its card or on the home's strip it is set as small as it takes. */
-const numberFit = (fits: boolean) => (fits ? { adjustsFontSizeToFit: true, minimumFontScale: 0.4 } : {});
+const lookFit = (look: CardLook | null, featured = false) =>
+  look || featured ? { adjustsFontSizeToFit: true, minimumFontScale: 0.4 } : {};
 const affixStyle = (look: CardLook | null): StyleProp<TextStyle> =>
   look?.lit ? [styles.affix, voiceStyle(look.voice), styles.affixLook] : styles.affix;
 const voicedFigure = (text: string, look: CardLook | null) => (look?.voice === "dots" ? dotsFigure(text) : text);
@@ -480,7 +470,7 @@ function Kpi({
     <Text
       variant="display"
       numberOfLines={1}
-      {...numberFit(look !== null || featured || compact)}
+      {...lookFit(look, featured)}
       style={[
         styles.num,
         big ? styles.numBig : null,
@@ -582,7 +572,7 @@ function Goal({
         <Text
           variant="display"
           numberOfLines={1}
-          {...numberFit(look !== null || compact)}
+          {...lookFit(look)}
           style={[styles.num, big ? styles.numBig : null, numberLook(look, big), styles.shrink, { color: c.ink }]}
         >
           {voicedFigure(String(Math.round(spec.pct)), look)}
@@ -814,12 +804,7 @@ function CompactLine({ spec, wide, showNote }: { spec: LineWidgetSpec; wide: boo
   const unit = spec.unit?.trim();
   return (
     <View style={styles.numRow}>
-      <Text
-        variant="display"
-        numberOfLines={1}
-        {...numberFit(true)}
-        style={[styles.num, styles.shrink, { color: c.ink }]}
-      >
+      <Text variant="display" numberOfLines={1} style={[styles.num, styles.shrink, { color: c.ink }]}>
         {last === undefined ? "" : formatWidgetNumber(last, i18n.language)}
         {unit ? <Text style={[styles.affix, { color: c.muted }]}>{` ${unit}`}</Text> : null}
       </Text>
@@ -1655,9 +1640,7 @@ export function WidgetCard({
     </>
   );
   const cardStyle = [styles.card, surface, layout && !boardMode && styles.openReading];
-  // The home's strip keeps its cards' height at every text size: their words stop growing together.
-  const inside = compact ? <TextCap max={CHROME_MAX_SCALE}>{content}</TextCap> : content;
-  if (!onPress) return <View style={cardStyle}>{inside}</View>;
+  if (!onPress) return <View style={cardStyle}>{content}</View>;
   return (
     <PressScale
       to={0.98}
@@ -1669,7 +1652,7 @@ export function WidgetCard({
       contentStyle={compact ? [styles.cardIn, styles.cardInCompact] : styles.cardIn}
       fill={false}
     >
-      {inside}
+      {content}
     </PressScale>
   );
 }

@@ -17,15 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Text as RNText,
-  type ScrollEvent,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Platform, type ScrollEvent, StyleSheet, useWindowDimensions, View } from "react-native";
 import { KeyboardEvents, type useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   type SharedValue,
@@ -42,8 +34,6 @@ import { useScreenReaderOn } from "@/lib/screen-reader";
 import { ProviderLogo, Text } from "@/ui";
 import { chatScrollAnchor } from "@/ui/EdgeBlur";
 import { SPACE } from "@/ui/rhythm";
-import { os } from "@/ui/Text";
-import { weightOn, weights } from "@/ui/type-scale";
 import { AgentSetupIntro } from "../../agents/setup/SetupCard";
 import { BrowserCard, BrowserRunCard } from "../../browser/BrowserCard";
 import { CodeOrigin } from "../../coding/Origin";
@@ -63,8 +53,8 @@ import { DATE_PILL_IDLE_MS, DatePill } from "../DatePill";
 import { composerLift } from "../dock-height";
 import { EventLine } from "../EventLine";
 import { IssueTakenLine } from "../issue-work";
-import { dayInView, isPage, PAGE_DAY, PAGE_X } from "../logic";
-import { RowLookContext, useIsPage, useRhythm } from "../look";
+import { dayInView } from "../logic";
+import { RowLookContext, useRhythm } from "../look";
 import { MessageRow } from "../MessageRow";
 import { stickerRowsOnScreen } from "../media";
 import { PinnedLines } from "../PinsSheet";
@@ -98,7 +88,6 @@ import {
   rowKey,
   rowType,
   STICKER_VIEW,
-  tailKeyOf,
   unreadKey,
 } from "./rows";
 import type { ChatData } from "./useChatData";
@@ -839,7 +828,7 @@ export function ChatList({
   });
   const { t, language, fontScale } = useRowEnv();
   const [estimatedItemSize] = useState(() =>
-    openingRowSize(shownRows, openingSize, fontScale, rowLook, openingLine?.index),
+    openingRowSize(shownRows, openingSize, fontScale, rowLook.text, openingLine?.index),
   );
   if (PERF_BENCH) noteChatOpeningValue("estimatedItemSize", estimatedItemSize);
   const c = useColors();
@@ -919,47 +908,38 @@ export function ChatList({
     },
     [stickers, topDay],
   );
-  const page = isPage(rowLook.style);
   // A day's line in the list: faint words, or over a background a glass plate they read on (as the floating date's).
   const dayLine = useCallback(
-    (words: string, { at = false, day }: { at?: boolean; day?: string } = {}) => {
-      // A time line (`at`): regular weight, with a little more air above and under it. On a page every one of them
-      // heads what follows: the most air on it, less under it, the day itself in semibold.
-      const room = page
-        ? { marginTop: PAGE_DAY.above, marginBottom: PAGE_DAY.under - rhythm.turn }
-        : { marginTop: rhythm.turn + (at ? TIME_LINE_AIR : 0), marginBottom: at ? TIME_LINE_AIR : 0 };
-      const said = page && day ? <DayWords words={words} day={day} /> : words;
+    (words: string, at = false) => {
+      // A time line (bubbles, `at`): the page's regular weight, with a little more air above and under it.
+      const room = { marginTop: rhythm.turn + (at ? TIME_LINE_AIR : 0), marginBottom: at ? TIME_LINE_AIR : 0 };
       return walled ? (
         <View style={[styles.dayPlate, room, { backgroundColor: c.glass, borderColor: c.line2 }]}>
           <Text variant="footnote" tone="muted" style={[styles.dayOn, at && styles.dayAt]}>
-            {said}
+            {words}
           </Text>
         </View>
       ) : (
-        <Text variant="footnote" tone={page ? "muted" : "faint"} style={[styles.day, room, at && styles.dayAt]}>
-          {said}
+        <Text variant="footnote" tone="faint" style={[styles.day, room, at && styles.dayAt]}>
+          {words}
         </Text>
       );
     },
-    [walled, page, rhythm.turn, c.glass, c.line2],
+    [walled, rhythm.turn, c.glass, c.line2],
   );
   // The browser's and the picture's rows: one style object while the inset and the rhythm hold.
   const cardRow = useMemo(
-    () => [{ paddingLeft: quiet, paddingRight: page ? PAGE_X : SPACE[4], marginTop: rhythm.turn }],
-    [quiet, page, rhythm.turn],
+    () => [styles.browserRow, { paddingLeft: quiet, marginTop: rhythm.turn }],
+    [quiet, rhythm.turn],
   );
-  // Mine at the end of a page: only that row says its time and who saw it, so only it is told.
-  const tailKey = useMemo(() => (page ? tailKeyOf(shownRows) : null), [page, shownRows]);
 
   const renderItem = useCallback(
     ({ item }: { item: Row }) => {
       switch (item.kind) {
-        case "day": {
-          const day = when.day(item.iso);
+        case "day":
           return item.at
-            ? dayLine(t("mobile.chat.dayAt", { day, time: when.time(item.iso) }), { at: true, day })
-            : dayLine(day);
-        }
+            ? dayLine(t("mobile.chat.dayAt", { day: when.day(item.iso), time: when.time(item.iso) }), true)
+            : dayLine(when.day(item.iso));
         case "marker":
           return dayLine(item.text);
         case "origin":
@@ -1044,7 +1024,6 @@ export function ChatList({
               }
               markReceipt={item.message.id === markAt ? receipt : undefined}
               seenBy={item.message.id === seenId ? seenBy : undefined}
-              tail={item.key === tailKey}
               fanReceipt={receipts[item.message.id]}
               line={item.message.id === receiptId}
               lineReceipt={item.message.id === receiptId ? receipt : undefined}
@@ -1069,7 +1048,6 @@ export function ChatList({
       markAt,
       seenId,
       seenBy,
-      tailKey,
       connectInline,
       consultFolds,
       flashId,
@@ -1294,30 +1272,13 @@ function OlderRow({ loading, failed, onRetry }: { loading: boolean; failed: bool
   );
 }
 
-/** A day and what follows it on a page's line ("Today 15:35"): the day in semibold, the time after it as it is. */
-function DayWords({ words, day }: { words: string; day: string }) {
-  const at = words.indexOf(day);
-  if (at < 0) return <>{words}</>;
-  return (
-    <>
-      {words.slice(0, at)}
-      <RNText style={styles.dayName}>{day}</RNText>
-      {words.slice(at + day.length)}
-    </>
-  );
-}
-
 /** "Novas": before the first message that arrived while the person read above, until they leave the conversation. */
 const UnseenLine = memo(function UnseenLine() {
   const { t } = useRowEnv();
   const rhythm = useRhythm();
-  const page = useIsPage();
   const c = useColors();
   return (
-    <View
-      style={[styles.unseen, { marginTop: rhythm.turn, marginHorizontal: page ? PAGE_X : SPACE[4] }]}
-      accessibilityRole="text"
-    >
+    <View style={[styles.unseen, { marginTop: rhythm.turn }]} accessibilityRole="text">
       <Text variant="caption" style={[styles.unseenText, { color: c.agent }]}>
         {t("mobile.chat.unseen.divider")}
       </Text>
@@ -1340,12 +1301,11 @@ function DayPill({ day, ...pill }: Omit<ComponentProps<typeof DatePill>, "day"> 
 
 const styles = StyleSheet.create({
   // Under the agent's words, like a card on its message.
+  browserRow: { paddingRight: 16 },
   codingProgress: { flexDirection: "row", alignItems: "center", gap: SPACE[2] },
   grow: { flex: 1 },
   day: { alignSelf: "center", textAlign: "center", fontWeight: "600" },
   dayAt: { fontWeight: "400" },
-  // Raw text inside the line's own: Material's medium on Android, which the kit's text says for itself only.
-  dayName: { fontWeight: weightOn(os, weights.semibold) },
   // A day's line over a background: a small glass plate (as the design's).
   dayPlate: {
     alignSelf: "center",
@@ -1356,7 +1316,7 @@ const styles = StyleSheet.create({
   },
   dayOn: { textAlign: "center", fontWeight: "600" },
   older: { height: OLDER_ROW, alignItems: "center", justifyContent: "center" },
-  unseen: { flexDirection: "row", alignItems: "center", gap: 10 },
+  unseen: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16 },
   unseenText: { fontWeight: "700" },
   unseenRule: { flex: 1, height: StyleSheet.hairlineWidth * 2, opacity: 0.45 },
 });

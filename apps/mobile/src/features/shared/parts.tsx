@@ -82,7 +82,7 @@ export function ChannelTile({ channelId, icon, size = 36 }: { channelId?: string
     const channel = channelId ? list.find((ch) => ch.id === channelId) : undefined;
     return channel ? groupFaceOf(channel) : null;
   });
-  if (face) return <GroupFace agentIds={face.agentIds} personIds={face.personIds} size={size} />;
+  if (face) return <GroupFace agentIds={face.agentIds} personIds={face.personIds} count={face.count} size={size} />;
   return (
     <View
       style={[
@@ -317,11 +317,6 @@ export interface PushedHeaderProps {
   /** Over a sky cover: a clear bar, the back button over the art. */
   plate?: boolean;
   solid?: boolean;
-  /**
-   * iOS: what the system's back button says beside its arrow (a conversation's: how many others have something new);
-   * null: the arrow alone.
-   */
-  back?: string | null;
   /** The screen sits on the grouped gray (the bar matches it where it is opaque: Android). */
   grouped?: boolean;
   /**
@@ -397,7 +392,6 @@ function NativeHeader({
   action,
   plate = false,
   solid = true,
-  back,
   grouped = false,
   largeTitle = false,
   actions,
@@ -406,8 +400,6 @@ function NativeHeader({
   subtitleColor,
 }: PushedHeaderProps) {
   const { colors } = useTheme();
-  const { t } = useTranslation();
-  const backWord = t("mobile.common.back");
   const scrollUnder = useScrollUnderPushedOptions();
   const barTone = grouped && Platform.OS === "android" ? colors.grouped : null;
   const text = typeof title === "string" ? title : "";
@@ -443,10 +435,6 @@ function NativeHeader({
       // Said either way: the screen's options merge, so one set without it kept the large title an earlier render
       // turned on (an empty band over a view that draws none, a search that never folded the title away).
       ...(IOS ? { headerLargeTitleEnabled: largeTitle } : null),
-      // Said either way too, once a screen says what its back button carries.
-      ...(IOS && back !== undefined
-        ? { headerBackTitle: back ?? backWord, headerBackButtonDisplayMode: back ? "default" : "minimal" }
-        : null),
       ...(largeTitle && IOS
         ? { headerLargeTitleShadowVisible: false, headerLargeTitleStyle: { color: colors.ink } }
         : null),
@@ -516,8 +504,6 @@ function NativeHeader({
       scrollUnder,
       barTone,
       largeTitle,
-      back,
-      backWord,
       colors.ink,
       text,
       custom,

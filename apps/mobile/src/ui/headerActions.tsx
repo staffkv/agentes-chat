@@ -11,7 +11,6 @@ import type { IconName } from "./icons.data";
 import type { SFSymbolName } from "./icons.sf";
 import { HeaderSlot, useHeaderSlot } from "./navigation";
 import { PressScale } from "./PressScale";
-import { ANDROID_MENU_CORNER } from "./rhythm";
 import { Text } from "./Text";
 import { useTheme } from "./theme";
 import { CHROME_MAX_SCALE } from "./type-scale";
@@ -190,12 +189,11 @@ export const SheetClose = createContext<HeaderAction | null>(null);
  * (`unstable_headerRightItems`): UIKit places, sizes and groups them in the bar, where a React view in
  * `headerRight` could be laid out in the wrong place on iOS 26. `lead` is a view of our own that has no system form (a
  * count beside a mark: an agent's tasks, a computer's line), first in the same group: a custom item that shares the
- * buttons' glass, so the bar is one capsule whether it shows or not. `left` and `tail` are custom elements at the bar's
- * two ends (Conversas: the workspace's name, and you), shown without the shared glass behind them; on a sheet's first
- * screen its close stands at the start instead (`SheetClose`), the system's buttons on the left. On Android both sides
- * are React views in the bar, the right ones (`lead` first, `tail` last) Material 3's top app bar actions: icon buttons
- * side by side with no container around them (`HeaderCapsule`), a `menu` opening Material 3's menu from its button
- * (`BarMenu`).
+ * buttons' glass, so the bar is one capsule whether it shows or not. `left` is a custom element (the avatar on
+ * Início), shown without the shared glass behind it; on a sheet's first screen its close stands there instead
+ * (`SheetClose`), the system's buttons on the left. On Android both are React views in the bar, the right ones
+ * (`lead` first) Material 3's top app bar actions: icon buttons side by side with no container around them
+ * (`HeaderCapsule`), a `menu` opening Material 3's menu from its button (`BarMenu`).
  * The options only change when what the actions show changes (their icons, labels, counts, menus' words); presses
  * always reach the latest handlers. Each change sets the bar again, and react-native-screens 4.30 then drops its items
  * and makes new ones, which may close a menu open from one: a bar's words should change when someone acts, not with
@@ -206,15 +204,12 @@ export const SheetClose = createContext<HeaderAction | null>(null);
 export function useHeaderActionOptions({
   right,
   lead,
-  tail,
   left,
   leftActions,
 }: {
   right?: HeaderAction[] | undefined;
   /** Our own view first among the right actions, in their group (see above). */
   lead?: ReactNode;
-  /** Our own view at the bar's end, past the right actions and out of their group (you, on a tab's root). */
-  tail?: ReactNode;
   left?: ReactNode;
   /**
    * Buttons on the left: on iOS native ones (unlike a custom `left` view, they keep the large title collapsing), on
@@ -238,8 +233,6 @@ export function useHeaderActionOptions({
   const hasLeft = left != null && !close;
   const leadSlot = useHeaderSlot(lead ?? null);
   const hasLead = lead != null;
-  const tailSlot = useHeaderSlot(tail ?? null);
-  const hasTail = tail != null;
   const describe = (list: HeaderAction[] | undefined): Described[] =>
     (list ?? []).map(({ icon, sf, label, disabled, menu, menuTitle, badge, id, accessibilityLabel, text }) => ({
       icon,
@@ -291,17 +284,8 @@ export function useHeaderActionOptions({
           </BarPressable>
         ),
       };
-      const tailItem = {
-        type: "custom" as const,
-        element: (
-          <BarPressable>
-            <HeaderSlot slot={tailSlot} />
-          </BarPressable>
-        ),
-        hidesSharedBackground: true,
-      };
       options.unstable_headerRightItems =
-        actions.length || hasLead || hasTail
+        actions.length || hasLead
           ? () => [
               ...(hasLead ? [leadItem] : []),
               ...actions.map((a, i) =>
@@ -344,7 +328,6 @@ export function useHeaderActionOptions({
                       onPress: press(i),
                     },
               ),
-              ...(hasTail ? [tailItem] : []),
             ]
           : undefined;
       options.unstable_headerLeftItems = lefts.length
@@ -372,7 +355,7 @@ export function useHeaderActionOptions({
           : undefined;
     } else {
       options.headerRight =
-        actions.length || hasLead || hasTail
+        actions.length || hasLead
           ? () => (
               <HeaderCapsule>
                 {hasLead ? <HeaderSlot slot={leadSlot} /> : null}
@@ -410,7 +393,6 @@ export function useHeaderActionOptions({
                     button
                   );
                 })}
-                {hasTail ? <HeaderSlot slot={tailSlot} /> : null}
               </HeaderCapsule>
             )
           : undefined;
@@ -451,7 +433,7 @@ export function useHeaderActionOptions({
           : undefined;
     }
     return options;
-  }, [signature, hasLeft, leftSlot, hasLead, leadSlot, hasTail, tailSlot, colors.ink]);
+  }, [signature, hasLeft, leftSlot, hasLead, leadSlot, colors.ink]);
 }
 
 /** A menu row's icon: Material 3's list item leading icon (ListTokens.ItemLeadingIconSize). */
@@ -460,8 +442,8 @@ const MENU_ICON = 24;
 /**
  * A bar button with a menu on Android: Material 3's menu from the button itself (Jetpack Compose's `DropdownMenu`
  * through Expo UI), as the system's opens from it on iOS. It drops under the button and stays on the screen (at the
- * bar's end, its end on the button's), in the bars' tone (SurfaceContainer), its corners `ANDROID_MENU_CORNER`, with the
- * rest Compose's own (its shadow, rows 112 to 280 wide); each row a 24-point icon and the choice in Label Large. The choice
+ * bar's end, its end on the button's), in the bars' tone (SurfaceContainer), with the rest Compose's own (MenuDefaults:
+ * 4-point corners, its shadow, rows 112 to 280 wide); each row a 24-point icon and the choice in Label Large. The choice
  * in effect is a selectable row (the check in place of its icon, a tonal fill, read as selected), a destructive one is
  * in the danger color. A pick closes the menu, then does its thing; a tap outside it or back only closes it. The menu's
  * Compose view lies under the button, the button's size, and takes no touch: the button presses as every other one.
@@ -514,7 +496,6 @@ export function BarMenu({ action, onPick }: { action: Described; onPick: (index:
             expanded={open}
             onDismissRequest={() => setOpen(false)}
             color={colors.chrome}
-            cornerRadius={ANDROID_MENU_CORNER}
             modifiers={ANCHOR}
           >
             <DropdownMenu.Items>
@@ -639,8 +620,8 @@ export function HeaderCapsule({ children }: { children: ReactNode }) {
 /**
  * A count on a bar button's icon (Android: a conversation's counted buttons, its agent's tasks and the computer's
  * line), around the button. Material 3's large badge (BadgeTokens): 16 tall and at least as wide, round, the count in
- * Label Small (11/16, medium, +0.5) in the page's color, on the ink as every count of the app (its own error color says
- * something is wrong). Where BadgedBox puts it on the 24-point icon centred in the button: its start on the icon's
+ * Label Small (11/16, medium, +0.5) on the error color, in the page's color (white on the light theme's red, near black
+ * on the dark theme's). Where BadgedBox puts it on the 24-point icon centred in the button: its start on the icon's
  * middle, its top 2 over the icon (14 over the button's middle). It takes no touch: the button under it does. `amber`:
  * it counts what waits on the person, in the app's one color for that (its darker ink, which keeps the page's color
  * readable on it).
@@ -673,7 +654,7 @@ export function BadgedBarButton({
           {words}
         </View>
       ) : (
-        <View pointerEvents="none" style={[styles.badge, { backgroundColor: colors.ink }]}>
+        <View pointerEvents="none" style={[styles.badge, { backgroundColor: colors.danger }]}>
           {words}
         </View>
       )}
@@ -708,5 +689,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { fontSize: 11, lineHeight: 16, fontWeight: "500", textAlign: "center" },
+  badgeText: { fontSize: 11, lineHeight: 16, fontWeight: "500", letterSpacing: 0.5, textAlign: "center" },
 });

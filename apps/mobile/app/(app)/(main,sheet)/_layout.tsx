@@ -9,6 +9,8 @@ import { noteBaseStack, type StackState } from "@/features/dock/sheets";
 import { noteScreenMove } from "@/features/lightbox/screen";
 import { isStill, STILL_PARAM } from "@/features/links/landing";
 import { ScreenError } from "@/features/shared/ScreenError";
+import { isFromSky, YOU_SKY_PARAM, YOU_SKY_PUSH } from "@/features/you-sky/logic";
+import { youArrived } from "@/features/you-sky/opener";
 import { androidStackProps, type NativeStackRoute } from "@/lib/nav";
 import { markChatOpening, PERF_BENCH } from "@/lib/perf-bench";
 import { coverBarOptions, usePushedOptions, useScrollUnderPushedOptions, useSideInsets, useTheme } from "@/ui";
@@ -55,6 +57,11 @@ const stackListeners = ({
     // mounts later.
     if (!e.data?.closing) noteTransitionEnd(route.key);
     if (!e.data?.closing && isStill(route.params)) navigation.setParams({ [STILL_PARAM]: undefined });
+    // The You screen opened by the swipe's sky drops its crossfade once it is up: going back slides (ADR 0035).
+    if (!e.data?.closing && isFromSky(route.params)) {
+      youArrived();
+      navigation.setParams({ [YOU_SKY_PARAM]: undefined });
+    }
   },
 });
 
@@ -182,9 +189,12 @@ function useScreenOptions(stack: "main" | "sheet") {
     const page = { ...solid, ...scrollUnder };
     // Over a full-bleed cover (a sky): a clear bar, the back button over the art.
     const cover = { ...solid, ...coverBarOptions };
-    // A transparent header can end up behind the list when Android reattaches a DM after a pop: there the native stack
-    // reserves its space, in the page's own color, so the bar and the conversation are one ground.
-    const chat = { ...solid, ...chatBarOptions };
+    // A transparent header can end up behind the list when Android reattaches a DM after a pop.
+    // Let the native stack reserve its space and give it the same surface as the pane's bar.
+    const chat = {
+      ...solid,
+      ...(Platform.OS === "android" ? { headerStyle: { backgroundColor: colors.chrome } } : chatBarOptions),
+    };
     // Screens that only find where to go and replace themselves: no bar, no slide.
     const bare = { ...base, animation: "none" as const };
     const connectAi = { ...page, contentStyle: { backgroundColor: colors.grouped, ...side } };
@@ -283,6 +293,8 @@ function useScreenOptions(stack: "main" | "sheet") {
         const slide = conversationSlide(stack, iosVersion, reducedMotion, route.params);
         if (slide) return { ...options, ...slide };
       }
+      // The You screen opened by the swipe on Chats: a crossfade between the two equal skies (`YOU_SKY_PUSH`).
+      if (isFromSky(route.params)) return { ...options, ...YOU_SKY_PUSH };
       return options;
     };
   }, [colors, pushed, scrollUnder, side, section, stack, reducedMotion]);

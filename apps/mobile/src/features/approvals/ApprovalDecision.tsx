@@ -1,8 +1,7 @@
 import type { Approval } from "@agenteschat/client";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, DecisionRow, HoldButton, IconButton } from "@/ui";
+import { Button, DecisionMore, DecisionRow, HoldButton, IconButton } from "@/ui";
 import type { ButtonSize } from "@/ui/Button";
 import { showActionSheet } from "../shared/PickerSheet";
 import { approveAlwaysEntry } from "./logic";
@@ -12,6 +11,7 @@ import { useWhenAsks } from "./when-asks";
 export interface DecisionEntry {
   label: string;
   sub?: string | undefined;
+  value?: string | undefined;
   icon: "check" | "shield";
   /** Listed but not pickable, faint: `sub` says why ("Aprovar sempre" off for this person). */
   disabled?: boolean | undefined;
@@ -44,31 +44,8 @@ export function useApprovalEntries(
       onPress: always.offered ? onAlways : () => {},
     });
   if (when.shown)
-    entries.push({ label: t("approvalsLevel.change"), sub: when.value, icon: "shield", onPress: when.open });
+    entries.push({ label: t("approvalsLevel.change"), value: when.value, icon: "shield", onPress: when.open });
   return entries;
-}
-
-/**
- * A request card's ⋯ in the conversation, at the end of its title's line (`AskCard`'s `menu`): what `entries` hold,
- * then the request's details (`details`; none on a card of several, whose lines each open their own). Null with nothing
- * but the details to hold: the card's words open them.
- */
-export function decisionMenu(
-  t: TFunction,
-  title: string,
-  entries: readonly DecisionEntry[],
-  { details, disabled }: { details: (() => void) | null; disabled: boolean },
-): { label: string; onPress: () => void; disabled: boolean } | null {
-  if (entries.length === 0) return null;
-  return {
-    label: t("common.more"),
-    disabled,
-    onPress: () =>
-      showActionSheet(title, [
-        ...entries,
-        ...(details ? [{ label: t("approval.seeDetails"), icon: "info" as const, onPress: details }] : []),
-      ]),
-  };
 }
 
 /**
@@ -77,8 +54,7 @@ export function decisionMenu(
  * and they share what is left; when they don't fit (a narrow phone, a long translation, a larger text) Approve and its
  * ⋯ go under Refuse, each line full width, so no label is ever cut.
  *
- * On a request card in the conversation (`request`) it is the request cards' decision (`RequestDecision`), whose ⋯
- * stands on the card's title line instead (`decisionMenu`).
+ * On a request card in the conversation (`request`) it is the request cards' decision (`RequestDecision`).
  */
 export function ApprovalDecision({
   high,
@@ -102,7 +78,6 @@ export function ApprovalDecision({
   disabled?: boolean;
   loading?: boolean;
   size?: ButtonSize;
-  /** What its ⋯ holds, away from a request card. */
   more?: DecisionEntry[];
   /** The ⋯ sheet's title: what the request does. */
   moreTitle?: string;
@@ -120,6 +95,8 @@ export function ApprovalDecision({
         onRefuse={onRefuse}
         disabled={disabled}
         loading={loading}
+        more={more}
+        moreTitle={moreTitle}
       />
     );
   return (
@@ -160,8 +137,10 @@ export function ApprovalDecision({
 
 /**
  * The decision on a request card in the conversation (`ApprovalDecision`'s `request`), the kit's `DecisionRow` as
- * every request's (ADR 0273, addendum of 2026-12-22): Refuse, a key of the card, then Approve at the end, the kit's ink
- * and the card's one strong button (held when the risk is high), always side by side.
+ * every request's (ADR 0273, addendum of 2026-12-14, the second round): its ⋯ and Refuse, keys of the card, then
+ * Approve at the end, the kit's ink and the card's one strong button (held when the risk is high), as halves of the
+ * card's width. The ⋯ (`DecisionMore`, ADR 0273, addendum of 2026-12-16) opens what `more` holds: "Aprovar sempre"
+ * and "Mudar quando perguntar".
  */
 function RequestDecision({
   high,
@@ -171,6 +150,8 @@ function RequestDecision({
   onRefuse,
   disabled,
   loading,
+  more,
+  moreTitle,
 }: {
   high: boolean;
   label: string;
@@ -179,9 +160,17 @@ function RequestDecision({
   onRefuse: () => void;
   disabled: boolean;
   loading: boolean;
+  more: DecisionEntry[];
+  moreTitle: string;
 }) {
+  const { t } = useTranslation();
   return (
     <DecisionRow
+      more={
+        more.length > 0 ? (
+          <DecisionMore label={t("common.more")} disabled={disabled} onPress={() => showActionSheet(moreTitle, more)} />
+        ) : undefined
+      }
       main={
         high ? (
           <HoldButton size="ask" label={label} disabled={disabled} onConfirm={onApprove} />

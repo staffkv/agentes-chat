@@ -1,0 +1,482 @@
+import type { Agent, ApiClient, Approval, Message, OrgSummary, WorkingRun } from "@agenteschat/client";
+import { lineOf } from "../../web/stories/chat/open-page";
+import {
+  type FakeState,
+  fakeDashboardsOf,
+  NOW,
+  ORG_ID,
+  seedDm,
+  withChatPrefs,
+  withRightHand,
+} from "../../web/test/fake-api";
+import { FACES } from "./review-faces";
+import type { World } from "./worlds";
+
+const DAY = 24 * 60;
+const ENTREGAS = "00000000-0000-4000-8000-0000000000e1";
+const MARKETING = "00000000-0000-4000-8000-0000000000e2";
+const ATENDIMENTO = "00000000-0000-4000-8000-0000000000e3";
+const ARTES = "00000000-0000-4000-8000-0000000000e4";
+const BOMDIA = "00000000-0000-4000-8000-0000000000e5";
+const GERAL = "00000000-0000-4000-8000-0000000000e6";
+const VENDAS = "00000000-0000-4000-8000-0000000000e7";
+const ESTOQUE = "00000000-0000-4000-8000-0000000000e8";
+const me = { type: "person", id: "u-walter" } as const;
+const joao = { type: "person", id: "u-joao" } as const;
+const ana = { type: "person", id: "u-ana" } as const;
+const by = (id: string) => ({ type: "agent", id }) as const;
+
+const TEAM = [
+  ["luma", "Luma", "Atendimento", { color: "rose", accessory: "headset", eyes: "round" }],
+  ["tito", "Tito", "Dev", { color: "green", accessory: "headphones", eyes: "round" }],
+  ["flor", "Flor", "Pesquisa e blog", { color: "violet", accessory: "flower", eyes: "dots" }],
+  ["otto", "Otto", "Financeiro", { color: "amber", eyes: "round" }],
+  ["mel", "Mel", "Marketing", { color: "indigo", accessory: "beanie", eyes: "round" }],
+  ["nilo", "Nilo", "Dados", { color: "teal", eyes: "wide" }],
+] as const;
+
+/** A request in the agent's own words: its title is what the agent said it will do. */
+const inWords = (details: string) => ({
+  tool: "request_approval",
+  connector: null,
+  scope: "approvals:request",
+  params: { action: "other", details },
+});
+
+const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+
+function team(state: FakeState) {
+  const [seed] = state.agents;
+  if (!seed) return state;
+  state.agents = TEAM.map(
+    ([id, name, role, appearance]) => ({ ...seed, id, name, handle: id, role, appearance, instructions: "" }) as Agent,
+  );
+  const [walter, person] = state.members;
+  if (walter && person) {
+    state.members = [
+      { ...walter, name: "Duda Melo", handle: "duda", image: FACES.duda },
+      { ...person, name: "João Reis", image: FACES.joao },
+      {
+        ...person,
+        userId: "u-ana",
+        name: "Ana Prado",
+        handle: "ana",
+        email: "ana@example.com",
+        roleIds: [],
+        image: FACES.ana,
+      },
+      {
+        ...person,
+        userId: "u-bia",
+        name: "Bia Lopes",
+        handle: "bia",
+        email: "bia@example.com",
+        roleIds: [],
+        image: FACES.bia,
+      },
+      {
+        ...person,
+        userId: "u-caio",
+        name: "Caio Nunes",
+        handle: "caio",
+        email: "caio@example.com",
+        roleIds: [],
+        image: FACES.caio,
+      },
+    ];
+  }
+  if (state.me) Object.assign(state.me.user, { name: "Duda Melo", image: FACES.duda });
+  state.media = { ...state.media, voiceAvailable: true } as typeof state.media;
+  const org = state.me?.organizations[0];
+  if (org) org.name = "Ateliê Lagoa";
+  withChatPrefs(state, {});
+  const base = state.approvals.find((a) => a.id === "ap-merge");
+  state.approvals = [];
+  state.messages = [];
+  const channel = (id: string, name: string, members: { type: "person" | "agent"; id: string }[]) => {
+    state.channelMembers[id] = [me, ...members];
+    return { id, name, topic: "", visibility: "public" as const, isMember: true, createdAt: ago(9999) };
+  };
+  const agents = (...ids: string[]) => ids.map(by);
+  state.channels = [
+    channel(ENTREGAS, "entregas", [...agents("tito", "otto", "nilo"), joao, ana]),
+    channel(MARKETING, "marketing", [...agents("mel", "nilo", "flor", "otto"), ana]),
+    channel(ATENDIMENTO, "atendimento", [...agents("luma"), ana]),
+    channel(ARTES, "artes", [...agents("mel", "otto"), ana]),
+    channel(BOMDIA, "bom-dia", [...agents("tito", "flor", "luma"), joao]),
+    channel(GERAL, "geral", [...agents("nilo", "mel", "otto", "tito"), joao, ana]),
+    channel(VENDAS, "vendas", [...agents("nilo", "otto"), ana]),
+    channel(ESTOQUE, "estoque", [...agents("otto", "nilo"), joao]),
+  ];
+  const say = (id: string, channelId: string, author: Message["author"], body: string, minutes: number, extra = {}) =>
+    state.messages.push(
+      lineOf(id, channelId, author, body, minutes, {
+        agentRunId: author.type === "agent" ? `r-${id}` : null,
+        ...extra,
+      }),
+    );
+  const ask = (id: string, agent: string, title: string, why: string, fields: Partial<Approval> = {}) => {
+    if (!base) return {};
+    state.approvals.push({
+      ...base,
+      id,
+      runId: `run-${id}`,
+      agentId: agent,
+      title,
+      detail: why,
+      why,
+      ...inWords(title),
+      threadId: null,
+      canDecide: true,
+      createdAt: ago(3),
+      ...fields,
+    } as Approval);
+    return { meta: { approvalId: id, bodyCode: "approval_request", bodyParams: { title } } };
+  };
+
+  // Tito's DM
+  const dm = seedDm(state, by("tito"), { ago: DAY + 60, body: "A versão 2.4 está no ar para todos os clientes." });
+  say("t1", dm, me, "Boa! Fica de olho nela esta noite?", DAY + 58);
+  say("t2", dm, by("tito"), "Fico. Se aparecer qualquer erro, eu te chamo.", DAY + 57);
+  say("t3", dm, by("tito"), "Bom dia! A 2.4 passou a noite **sem nenhum erro**.", 180);
+  say("t4", dm, me, "Dá para colocar entrega grátis no checkout hoje?", 170);
+  say(
+    "t5",
+    dm,
+    by("tito"),
+    "Dá, e já deixei pronto para você ver:\n\n- Vale em compras a partir de **R$ 150**\n- Aparece no carrinho e no checkout\n- Testes verdes e prévia no ar",
+    160,
+  );
+  say("t6", dm, me, "Ficou ótimo", 6);
+  say("t7", dm, me, "Pode seguir então, mas avisa o time quando entrar no ar", 5);
+
+  // entregas
+  say(
+    "e1",
+    ENTREGAS,
+    by("otto"),
+    "As entregas da semana fecharam com **98% no prazo**. Só duas atrasaram, as duas em Santos.",
+    DAY + 90,
+  );
+  say("e2", ENTREGAS, me, "Ótimo. Manda um cupom para esses dois clientes?", DAY + 87);
+  say("e3", ENTREGAS, by("otto"), "Mandei. R$ 20 para cada um, válido até o fim do mês.", DAY + 86);
+  say(
+    "e4",
+    ENTREGAS,
+    joao,
+    "O frete apareceu zerado em dois pedidos de ontem. Alguém consegue ver antes do almoço?",
+    60,
+  );
+  say("e5", ENTREGAS, by("tito"), "Achei: **o cupom antigo zerava o frete.** Já corrigi e testei.", 54);
+  say(
+    "e6",
+    ENTREGAS,
+    by("tito"),
+    "Approval request: Fazer o merge do PR #131",
+    53,
+    ask("ap-131", "tito", "Fazer o merge do PR #131", "Corrige o cupom que zerava o frete"),
+  );
+
+  // marketing: a routine that reports through the day
+  const report = (n: number, at: number) =>
+    say(
+      `m${n}`,
+      MARKETING,
+      by("mel"),
+      `**Mais uma assinatura: já são ${n} no mês 🎉**\n\n- **Receita:** + R$ 149 por mês\n- **De onde:** Busca do Google\n- **Plano:** Time, anual\n\nEla conheceu o produto por um artigo do blog, voltou três vezes na mesma semana e assinou pelo celular, na segunda tentativa: o primeiro cartão foi recusado. No ritmo de agora, o mês fecha com 11 assinaturas.`,
+      at,
+      {
+        meta: { routine: { id: "rt-1", name: "Novas assinaturas", runId: `rr-${n}` } },
+      },
+    );
+  say("m1", MARKETING, by("nilo"), "O e-mail de Natal abriu **41%**, dez pontos acima do último.", DAY + 30);
+  report(6, 300);
+  report(7, 200);
+  report(8, 70);
+
+  // vendas: a routine that writes the way agents really do, no bold: two short lines, then long paragraphs
+  const daily = (n: number, at: number, who: string) =>
+    say(
+      `v${n}`,
+      VENDAS,
+      by("nilo"),
+      `Total de hoje: ${n} pedidos, R$ ${n * 210} em vendas\n\n🎁 ${who} fechou o kit de Natal com 12 peças\n\nO pedido veio do e-mail de sábado, aberto duas vezes no celular antes da compra. É a terceira compra dela neste ano e a maior até aqui, com frete para Curitiba e entrega combinada para sexta de manhã, antes do almoço da equipe.\n\nNo ritmo de agora, a semana fecha perto de 60 pedidos, 18% acima da anterior. O kit de Natal puxa quase metade das vendas, e o estoque dele dá para mais quatro dias. Se você quiser, peço a reposição ao fornecedor ainda hoje.`,
+      at,
+      { meta: { routine: { id: "rt-2", name: "Resumo de vendas", runId: `rv-${n}` } } },
+    );
+  daily(9, 320, "Marina");
+  daily(14, 190, "Helena");
+  daily(21, 45, "Rosa");
+
+  // estoque: three requests on one card, then a question with choices
+  say("s1", ESTOQUE, joao, "Otto, consegue repor as embalagens até sexta?", 34);
+  if (base) {
+    const group = [
+      ["ap-g1", "Pedir 400 caixas pequenas", "Acabam na quinta no ritmo de agora"],
+      ["ap-g2", "Pedir 120 rolos de fita", "O fornecedor entrega na quarta"],
+      ["ap-g3", "Cancelar o pedido antigo de sacolas", "Veio duplicado no sistema"],
+    ] as const;
+    for (const [id, title, why] of group)
+      state.approvals.push({
+        ...base,
+        id,
+        messageId: "s2",
+        runId: "run-s2",
+        agentId: "otto",
+        title,
+        detail: why,
+        why,
+        ...inWords(title),
+        threadId: null,
+        canDecide: true,
+        createdAt: ago(30),
+      } as Approval);
+    say("s2", ESTOQUE, by("otto"), "Approval request", 30, {
+      meta: { approvalId: "ap-g1", bodyCode: "approval_request", bodyParams: { title: "Pedir 400 caixas pequenas" } },
+    });
+  }
+  say("s3", ESTOQUE, by("nilo"), "Qual fornecedor você prefere para o papel de seda?", 12, {
+    meta: {
+      question: {
+        id: "q-papel",
+        agentId: "nilo",
+        text: "Qual fornecedor você prefere para o papel de seda?",
+        status: "open",
+        choices: ["Papelaria Aurora, entrega em 2 dias", "Casa do Papel, mais barato", "Os dois, metade cada"],
+      },
+      why: "Os dois têm a cor certa. A Aurora cobra 12% a mais e entrega antes.",
+    },
+  });
+
+  say("a1", ATENDIMENTO, by("luma"), "Chegou um pedido de suporte sobre nota fiscal", 66);
+  say("r1", ARTES, by("otto"), "Hoje não deu para montar o carrossel da campanha", 220);
+  say("b1", BOMDIA, by("flor"), "Bom dia, pessoal! 🍕 Que a segunda seja leve", 250);
+  say("g1", GERAL, by("nilo"), "O painel de vendas ganhou o recorte por região", 2 * DAY);
+  // geral: a question answered in its thread
+  say("g2", GERAL, ana, "Alguém tem uma foto boa do kit de Natal para a página do site?", 95);
+  say(
+    "g2-1",
+    GERAL,
+    by("mel"),
+    "Tenho seis. A melhor é a do fundo claro com o laço verde, e já deixei ela no tamanho da capa.",
+    92,
+    {
+      threadId: "g2",
+    },
+  );
+  say("g2-2", GERAL, me, "Linda! Usa essa na capa", 90, { threadId: "g2" });
+  say("g2-3", GERAL, by("mel"), "Feito. A página já mostra a capa nova.", 88, { threadId: "g2" });
+  seedDm(state, by("luma"), { ago: 4, unread: 3, body: "O cliente respondeu: a nota chegou" });
+  seedDm(state, by("flor"), { ago: 230, unread: 3, body: "O post de hoje está publicado, com as três fontes" });
+  seedDm(state, by("otto"), { ago: 3 * DAY, body: "As contas de dezembro fecharam sem pendência" });
+  seedDm(state, { type: "person", id: "u-bia" }, { ago: 2 * DAY, body: "Combinado, te mando até as 18h" });
+  for (const c of state.channels) {
+    const last = state.messages
+      .filter((m) => m.channelId === c.id && !m.threadId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .at(-1);
+    if (!last) continue;
+    const agent = state.agents.find((a) => a.id === last.author.id);
+    Object.assign(c, {
+      unreadCount: c.id === ATENDIMENTO ? 1 : 0,
+      lastMessage: {
+        id: last.id,
+        authorType: last.author.type,
+        authorId: last.author.id,
+        authorName: agent?.name ?? (last.author.id === "u-ana" ? "Ana Prado" : "João Reis"),
+        preview: last.body.replaceAll("**", "").split("\n")[0],
+        meta: last.meta ?? null,
+        createdAt: last.createdAt,
+      },
+    });
+  }
+  return state;
+}
+
+/** Two requests waiting over the field in entregas (the dock on), the second from another agent. */
+function docked(s: FakeState) {
+  const state = team(s);
+  const base = state.approvals.find((a) => a.id === "ap-131");
+  if (base) {
+    state.approvals.push({
+      ...base,
+      id: "ap-cupom",
+      runId: "run-cupom",
+      agentId: "otto",
+      ...inWords("Mandar o cupom de R$ 20 para 2 clientes"),
+      title: "Mandar o cupom de R$ 20 para 2 clientes",
+      detail: "As duas entregas atrasaram em Santos",
+      why: "As duas entregas atrasaram em Santos",
+      createdAt: ago(2),
+    } as Approval);
+    state.messages.push(
+      lineOf("e7", ENTREGAS, by("otto"), "Approval request", 50, {
+        agentRunId: "r-e7",
+        meta: {
+          approvalId: "ap-cupom",
+          bodyCode: "approval_request",
+          bodyParams: { title: "Mandar o cupom de R$ 20 para 2 clientes" },
+        },
+      }),
+    );
+  }
+  return withChatPrefs(state, { dockRequests: true });
+}
+
+/** The home full: four workspaces, favorites, widgets on two boards, agents at work and more conversations than a screen. */
+function home(s: FakeState) {
+  const state = withRightHand(team(s));
+  const first = state.me?.organizations[0];
+  if (state.me && first) {
+    const other = (id: string, name: string, accent: string | null, extra: Partial<OrgSummary> = {}) =>
+      ({ ...first, id, name, accent, ...extra }) as OrgSummary;
+    state.me.organizations = [
+      { ...first, accent: "#5b5bd6" },
+      other("org-norte", "Estúdio Norte", "#0f9d74"),
+      other("org-aurora", "Café Aurora", "#e5484d", { role: "member" }),
+      other("org-duda", "Pessoal", null, { mode: "personal" }),
+    ];
+  }
+  state.sidebarView = {
+    agentSort: "workspace",
+    pins: null,
+    favorites: ["agent:luma", "agent:tito", "person:u-bia", "agent:mel", `channel:${ENTREGAS}`, "agent:nilo"],
+  };
+  const more: [string, string, number][] = [
+    ["fornecedores", "O contrato do papel vence dia 30", 60 * 26],
+    ["site", "A página de kits está no ar", 60 * 28],
+    ["financeiro", "Fechamento de novembro conferido", 60 * 30],
+    ["embalagens", "Chegaram as fitas verdes", 60 * 50],
+    ["fotos", "Subi as fotos do kit de Natal", 60 * 52],
+    ["parcerias", "A Floricultura Jardim topou", 60 * 54],
+    ["pos-venda", "Três elogios hoje, zero trocas", 60 * 75],
+    ["ideias", "E se o cartão viesse com semente?", 60 * 77],
+    ["vitrine", "Montei a vitrine de dezembro", 60 * 80],
+    ["cursos", "Turma de laços na sexta às 19h", 60 * 100],
+    ["rh", "Férias da Ana confirmadas", 60 * 102],
+    ["avisos", "Fechamos mais cedo no dia 24", 60 * 104],
+    ["feira", "Estande 14, perto da entrada", 60 * 130],
+    ["receitas", "Bolo de fubá da Bia", 60 * 150],
+  ];
+  more.forEach(([name, body, minutes], i) => {
+    const id = `00000000-0000-4000-8000-0000000000${(0x20 + i).toString(16)}`;
+    state.channelMembers[id] = [me, joao, ana, ...(i % 2 ? [by("mel")] : [by("nilo"), by("otto")])];
+    state.messages.push(lineOf(`h${i}`, id, i % 3 ? ana : joao, body, minutes, {}));
+    state.channels.push({
+      id,
+      name,
+      topic: "",
+      visibility: i === 10 ? ("private" as const) : ("public" as const),
+      isMember: true,
+      createdAt: ago(9999),
+      unreadCount: i === 1 ? 2 : 0,
+      lastMessage: {
+        id: `h${i}`,
+        authorType: "person",
+        authorId: i % 3 ? "u-ana" : "u-joao",
+        authorName: i % 3 ? "Ana Prado" : "João Reis",
+        preview: body,
+        createdAt: ago(minutes),
+      },
+    } as (typeof state.channels)[number]);
+  });
+  return state;
+}
+
+function homeApi(api: ApiClient) {
+  const threads = api.threads as unknown as { openByReply(org: string, thread: string, at: string): Promise<void> };
+  void threads.openByReply(ORG_ID, "g2", ago(92));
+  const boards = fakeDashboardsOf.get(api);
+  boards?.addBoard({ id: "b-loja", title: "Loja hoje", audience: "workspace" });
+  boards?.addBoard({ id: "b-metas", title: "Metas do mês", audience: "private" });
+  if (boards) boards.homeDashboardId = "b-loja";
+  boards?.addWidget("b-loja", {
+    agentId: "nilo",
+    title: "Vendas hoje",
+    layout: { position: 0, w: 2, h: 2 },
+    spec: {
+      kind: "kpi",
+      prefix: "R$",
+      value: 4380,
+      delta: { text: "+12%", up: true },
+      note: "contra ontem",
+      spark: [21, 24, 22, 28, 27, 31, 38],
+    },
+  });
+  boards?.addWidget("b-loja", {
+    agentId: "otto",
+    title: "Pedidos por dia",
+    layout: { position: 1, w: 4, h: 3 },
+    spec: {
+      kind: "bars",
+      labels: ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
+      values: [12, 18, 15, 21, 26, 31, 14],
+      unit: "pedidos",
+    },
+  });
+  boards?.addWidget("b-loja", {
+    agentId: "nilo",
+    title: "Meta de dezembro",
+    layout: { position: 2, w: 2, h: 2 },
+    spec: { kind: "goal", pct: 62, line: "R$ 248 mil de R$ 400 mil", note: "No ritmo" },
+  });
+  boards?.addWidget("b-loja", {
+    agentId: "luma",
+    title: "Pedidos atrasados",
+    layout: { position: 3, w: 4, h: 2 },
+    spec: {
+      kind: "list",
+      rows: [
+        { text: "Pedido 4371", meta: "3 dias", tone: "warn" },
+        { text: "Pedido 4402", meta: "2 dias" },
+        { text: "Pedido 4410", meta: "1 dia" },
+      ],
+    },
+  });
+  const run = (
+    agentId: string,
+    channelId: string,
+    kind: "channel" | "dm",
+    name: string | null,
+    minutes: number,
+    label: string | null = null,
+  ) =>
+    ({
+      runId: `w-${agentId}`,
+      agentId,
+      channelId,
+      channelKind: kind,
+      channelName: name,
+      threadId: null,
+      status: "running",
+      startedAt: ago(minutes),
+      createdAt: ago(minutes),
+      label,
+    }) as WorkingRun;
+  api.working = {
+    ...(api.working as object),
+    list: async () => [run("mel", MARKETING, "channel", "marketing", 3), run("nilo", VENDAS, "channel", "vendas", 12)],
+  } as unknown as NonNullable<ApiClient["working"]>;
+  const unread = { "org-norte": 3, "org-aurora": 12 } as Record<string, number>;
+  const ids = ["org-norte", "org-aurora", "org-duda"];
+  api.account.unread = async () => ({
+    organizations: ids.map((orgId) => ({ orgId, unread: unread[orgId] ?? 0, waiting: 0 })),
+  });
+}
+
+export const REVIEW: Record<string, World> = {
+  "review-home": { signedIn: true, locale: "pt-BR", state: home, prepare: homeApi },
+  "review-home-en": { signedIn: true, state: home, prepare: homeApi },
+  "review-dock": { signedIn: true, locale: "pt-BR", state: docked },
+  "review-pt": { signedIn: true, locale: "pt-BR", state: team },
+  "review-left": {
+    signedIn: true,
+    locale: "pt-BR",
+    state: (s) => withChatPrefs(team(s), { channelStyle: "left", dmStyle: "left" }),
+  },
+  "review-bubbles": {
+    signedIn: true,
+    locale: "pt-BR",
+    state: (s) => withChatPrefs(team(s), { channelStyle: "bubbles", dmStyle: "bubbles" }),
+  },
+};

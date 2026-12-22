@@ -9,13 +9,12 @@ import {
   GroupedHeader,
   GroupedList,
   GroupedRow,
-  PAGE_X,
+  SCREEN_X,
   Sky,
   Text,
   WorkspaceSky,
 } from "@/ui";
 import { router } from "@/ui/navigation";
-import { SPACE } from "@/ui/rhythm";
 import { mayCreate } from "../new/logic";
 import { FirstUse } from "../shared/FirstUse";
 import { useSurface } from "../shared/parts";
@@ -25,9 +24,9 @@ import { FIRST_AGENT_EXAMPLES } from "./examples";
 export const NEWBORN = { color: "indigo", eyes: "round" } as const;
 
 /**
- * The workspace's sky behind Conversas' bar and the right hand's field: faint, so the words lead, and gone by the
- * field's foot. It takes nothing from the home: the home draws again at every message and step, and the sky (its theme
- * and server are its own to follow) stays as it is.
+ * The workspace's sky behind Conversas' bar and large title: faint, so the title and the right hand's field lead, and
+ * gone before the field. It takes nothing from the home: the home draws again at every message and step, and the sky
+ * (its theme and server are its own to follow) stays as it is.
  */
 export const GreetingSky = memo(function GreetingSky() {
   return (
@@ -38,8 +37,9 @@ export const GreetingSky = memo(function GreetingSky() {
 });
 
 /**
- * Under Conversas' bar, scrolling away with the list: only the way to ask the right hand (`RightHandAsk`), on the sky.
- * No greeting and no line of news over it: the home stays clean, and the list below says who works and what changed.
+ * Under Conversas' large title, scrolling away with the list: only the way to ask the right hand (`RightHandAsk`), on
+ * the sky. No greeting and no line of news over it: the home stays clean, and the list below says who works and what
+ * changed.
  */
 export function Greeting({ after }: { after?: ReactNode }) {
   if (!after) return null;
@@ -105,9 +105,9 @@ export function FirstAgentEmpty() {
 const EMPTY_PAD = CARD_PAD;
 const styles = StyleSheet.create({
   sky: { opacity: 0.5 },
-  // On the list's margins, a step under the bar. The first section's own room above it is the room under the field (one
-  // step between the home's blocks).
-  mini: { paddingHorizontal: PAGE_X, paddingTop: SPACE[2] },
+  // At the screen's sides, as the list; a step under the large title. The first section's own 28 above it is the
+  // room under the field (one step between the home's blocks).
+  mini: { paddingHorizontal: SCREEN_X, paddingTop: 12 },
   empty: {
     marginHorizontal: 16,
     marginTop: 6,
@@ -126,6 +126,6 @@ const styles = StyleSheet.create({
   center: { textAlign: "center" },
   emptyText: { marginTop: 6, marginBottom: 20 },
   acts: { gap: 8 },
-  ideas: { paddingHorizontal: PAGE_X, paddingTop: 4 },
+  ideas: { paddingHorizontal: 16, paddingTop: 4 },
   bold: { fontWeight: "600" },
 });

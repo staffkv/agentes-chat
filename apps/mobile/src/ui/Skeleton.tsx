@@ -9,7 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLivePaused } from "@/agent/live";
 import { useDrawingClock } from "@/sky/clock";
-import { LIST_ROW, ROOMY_ROW } from "./list-row";
+import { GAP, LIST_ROW, ROOMY_ROW, SIDE } from "./list-row";
 import { SCREEN_X } from "./rhythm";
 import { useReducedMotion, useTheme } from "./theme";
 
@@ -33,7 +33,7 @@ export function SkeletonRow({
   const bone = { backgroundColor: colors.plate };
   return (
     <Animated.View
-      style={[styles.row, size.row, { gap: size.gap }, pulse]}
+      style={[styles.row, size.row, pulse]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -285,8 +285,13 @@ const styles = StyleSheet.create({
   // Android's: the same place, the whole width, Material's 4dp.
   sweep: { position: "absolute", top: 0, left: 0, right: 0, height: SWEEP_THICK },
   piece: { position: "absolute", top: 0, height: SWEEP_THICK, borderRadius: SWEEP_THICK / 2 },
-  // The same box as `ListRow` (`list-row.ts`): its sides, its face, the gap to its words, its height.
-  row: { flexDirection: "row", alignItems: "center" },
+  // The same box as `ListRow`: 16 at the sides, the 48 avatar, 12 to the text, 72 tall.
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: GAP,
+    paddingHorizontal: SIDE,
+  },
   tx: { flex: 1, minWidth: 0, gap: 8 },
   line: { borderRadius: 6 },
   // Where the 17-point name and the 15-point preview sit.

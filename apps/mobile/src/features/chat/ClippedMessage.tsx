@@ -6,11 +6,9 @@ import { type ComponentRef, createContext, type ReactNode, useContext, useEffect
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, View } from "react-native";
 import { Easing, LinearTransition } from "react-native-reanimated";
 import { afterLaunch } from "@/lib/after-launch";
-import { haptics, Icon, motion, Text, useTheme } from "@/ui";
-import { SPACE } from "@/ui/rhythm";
+import { Icon, motion, Text, useTheme } from "@/ui";
 import { keepSize, keptHeightAfter, keptSize, keptWordHeights, PAST_RULE, restoreWordHeights } from "./kept-sizes";
-import { isPage } from "./logic";
-import { useLayoutKey, useRowLook } from "./look";
+import { useLayoutKey } from "./look";
 import { useRowFullMessages } from "./row-data";
 import { useRowEnv } from "./row-env";
 import { withOpacity } from "./turn";
@@ -161,8 +159,6 @@ export function ClippedMessage({
 }) {
   const { t, language } = useRowEnv();
   const { colors } = useTheme();
-  // On a page, and never over my bubble's color: a quiet word under the words, with no mark of its own.
-  const quiet = isPage(useRowLook().style) && !ink;
   const screen = useContext(OpenedMessagesContext);
   readSavedHeights(language);
   // Opened from this row, or one the screen kept open coming back, or shown whole before this session (an answer,
@@ -241,30 +237,16 @@ export function ClippedMessage({
             accessibilityRole="button"
             hitSlop={12}
             onPress={() => {
-              haptics.light();
               focusOnOpen = id;
               setTapped(true);
               screen?.open(id);
             }}
-            style={({ pressed }) => [
-              styles.more,
-              quiet && styles.moreQuiet,
-              shows !== null && styles.overFade,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.more, shows !== null && styles.overFade, pressed && styles.pressed]}
           >
-            {quiet ? (
-              <Text variant="subhead" tone="muted" style={styles.quietWords}>
-                {t("channel.long.more")}
-              </Text>
-            ) : (
-              <>
-                <Text variant="label" tone="ink2" style={ink ? { color: ink } : undefined}>
-                  {t("channel.long.more")}
-                </Text>
-                <Icon name="chev" size={14} color={ink ?? colors.ink2} />
-              </>
-            )}
+            <Text variant="label" tone="ink2" style={ink ? { color: ink } : undefined}>
+              {t("channel.long.more")}
+            </Text>
+            <Icon name="chev" size={14} color={ink ?? colors.ink2} />
           </Pressable>
           {stamp?.(lead != null || !lift)}
         </View>
@@ -280,8 +262,6 @@ const styles = StyleSheet.create({
   unmeasured: { maxHeight: LONG_MESSAGE.over + PAST_RULE, overflow: "hidden" },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: FADE },
   more: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
-  moreQuiet: { marginTop: SPACE[2] },
-  quietWords: { fontWeight: "500" },
   overFade: { marginTop: -CLEAR },
   lift: { justifyContent: "flex-end" },
   moreRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 },
